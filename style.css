@@ -11,7 +11,9 @@
   --warning: #f59e0b;
 }
 
-* { box-sizing: border-box; }
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
@@ -30,7 +32,8 @@ body {
   z-index: 10;
 }
 
-.hud-top, .list-header {
+.hud-top,
+.list-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -38,7 +41,11 @@ body {
   flex-wrap: wrap;
 }
 
-.hud h1 { margin: 0; font-size: 1.35rem; color: var(--primary); }
+.hud h1 {
+  margin: 0;
+  font-size: 1.35rem;
+  color: var(--primary);
+}
 
 .badge {
   font-size: 0.85rem;
@@ -74,10 +81,23 @@ body {
   overflow: hidden;
 }
 
-.bar-fill { height: 100%; width: 0%; transition: width 0.3s ease; }
-.bar-fill.hp { background: var(--danger); }
-.bar-fill.xp { background: var(--warning); }
-.bar-fill.boss { background: #a855f7; }
+.bar-fill {
+  height: 100%;
+  width: 0%;
+  transition: width 0.3s ease;
+}
+
+.bar-fill.hp {
+  background: var(--danger);
+}
+
+.bar-fill.xp {
+  background: var(--warning);
+}
+
+.bar-fill.boss {
+  background: #a855f7;
+}
 
 .tabs {
   display: flex;
@@ -118,8 +138,13 @@ body {
   padding: 0 1rem;
 }
 
-.tab-panel { display: none; }
-.tab-panel.active { display: block; }
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.active {
+  display: block;
+}
 
 .card {
   background: var(--surface);
@@ -129,11 +154,28 @@ body {
   margin-bottom: 1rem;
 }
 
-.form-grid, .stack { display: flex; flex-direction: column; gap: 0.75rem; }
-.row-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.75rem; }
-.row-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.6rem; }
+.form-grid,
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
 
-input, select, textarea {
+.row-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.75rem;
+}
+
+.row-3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.6rem;
+}
+
+input,
+select,
+textarea {
   width: 100%;
   background: var(--surface-2);
   border: 1px solid var(--border);
@@ -143,7 +185,8 @@ input, select, textarea {
   font: inherit;
 }
 
-button, .file-label {
+button,
+.file-label {
   border: none;
   border-radius: 8px;
   padding: 0.7rem 1rem;
@@ -153,12 +196,40 @@ button, .file-label {
   font-size: 0.95rem;
 }
 
-.btn-primary { background: var(--primary); color: #082f49; }
-.btn-secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
-.btn-success { background: var(--success); color: #052e16; }
-.btn-danger { background: var(--danger); color: #fff; }
-.btn-danger-outline { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
-.btn-small { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); padding: 0.35rem 0.6rem; font-size: 0.8rem; }
+.btn-primary {
+  background: var(--primary);
+  color: #082f49;
+}
+
+.btn-secondary {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.btn-success {
+  background: var(--success);
+  color: #052e16;
+}
+
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn-danger-outline {
+  background: transparent;
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+.btn-small {
+  background: var(--surface-2);
+  color: var(--text);
+  border: 1px solid var(--border);
+  padding: 0.35rem 0.6rem;
+  font-size: 0.8rem;
+}
 
 .notes-grid {
   display: grid;
@@ -186,7 +257,12 @@ button, .file-label {
   border-radius: 6px;
 }
 
-.options-list { display: flex; flex-direction: column; gap: 0.6rem; margin-top: 1rem; }
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
 
 .option-btn {
   text-align: left;
@@ -195,7 +271,10 @@ button, .file-label {
   border: 1px solid var(--border);
   padding: 0.8rem 1rem;
 }
-.option-btn:hover { border-color: var(--primary); }
+
+.option-btn:hover {
+  border-color: var(--primary);
+}
 
 .answer-box {
   background: var(--surface-2);
@@ -205,9 +284,21 @@ button, .file-label {
   margin: 1rem 0;
 }
 
-.muted, .hint { color: var(--muted); font-size: 0.88rem; }
-.hidden { display: none !important; }
-hr { border: none; border-top: 1px solid var(--border); width: 100%; }
+.muted,
+.hint {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.hidden {
+  display: none !important;
+}
+
+hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  width: 100%;
+}
 
 .toast {
   position: fixed;
@@ -220,4 +311,4 @@ hr { border: none; border-top: 1px solid var(--border); width: 100%; }
   border-radius: 10px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
   z-index: 50;
-            }
+}
