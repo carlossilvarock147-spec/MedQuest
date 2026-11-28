@@ -19,7 +19,7 @@
     {
       "src": "./1795901564409.jpg",
       "sizes": "512x512",
-      "type": ".jpg",
+      "type": ".image/jpeg",
       "purpose": "maskable"
     }
   ]
