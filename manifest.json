@@ -1,0 +1,10 @@
+{
+  "name": "MedQuest — Estudio Médico",
+  "short_name": "MedQuest",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0f172a",
+  "description": "App gamificada con repetición espaciada y batallas contra jefes para estudiar medicina."
+}
