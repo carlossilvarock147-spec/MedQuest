@@ -11,13 +11,13 @@
   "description": "App gamificada con repetición espaciada y batallas contra jefes para estudiar medicina.",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "./1795901564409.jpg",
       "sizes": "192x192",
       "type": "image/svg+xml",
       "purpose": "any"
     },
     {
-      "src": "./icon.svg",
+      "src": "./1795901564409.jpg",
       "sizes": "512x512",
       "type": "image/svg+xml",
       "purpose": "maskable"
