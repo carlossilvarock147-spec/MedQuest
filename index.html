@@ -1,3 +1,5 @@
+<!DOCTYPE html>
+<html lang="es">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,3 +12,123 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./style.css" />
 </head>
+<body>
+  <header class="hud">
+    <div class="hud-top">
+      <div>
+        <h1>MedQuest</h1>
+        <span id="player-rank" class="badge">Interno · Nivel <strong id="player-level">1</strong></span>
+      </div>
+      <div class="hud-counters">
+        <span title="Racha diaria">🔥 <strong id="streak-text">0</strong></span>
+        <span title="Monedas clínicas">🪙 <strong id="coins-text">0</strong></span>
+        <button id="heal-btn" class="btn-small" title="Cuesta 30 monedas">💊 +30 HP</button>
+      </div>
+    </div>
+
+    <div class="bars">
+      <div class="bar-group">
+        <div class="bar-label"><span>HP (Energía)</span><span id="hp-text">100 / 100</span></div>
+        <div class="bar-track"><div id="hp-bar" class="bar-fill hp"></div></div>
+      </div>
+      <div class="bar-group">
+        <div class="bar-label"><span>XP (Experiencia)</span><span id="xp-text">0 / 100</span></div>
+        <div class="bar-track"><div id="xp-bar" class="bar-fill xp"></div></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="notes">📚 Notas</button>
+    <button class="tab-btn" data-tab="review">⚔️ Misiones <span id="due-count" class="pill">0</span></button>
+    <button class="tab-btn" data-tab="boss">💀 Jefe</button>
+    <button class="tab-btn" data-tab="data">⚙️ Datos</button>
+  </nav>
+
+  <main class="container">
+    <section id="tab-notes" class="tab-panel active">
+      <form id="note-form" class="card form-grid">
+        <h2>Nueva Nota de Estudio</h2>
+        <div class="row-2">
+          <input id="note-title" type="text" placeholder="Título (ej. Facies patológicas)" required />
+          <select id="note-subject">
+            <option value="Semiología">Semiología</option>
+            <option value="Medicina Interna">Medicina Interna</option>
+            <option value="Farmacología">Farmacología</option>
+            <option value="Anatomía / Fisiología">Anatomía / Fisiología</option>
+            <option value="Cirugía / Urgencias">Cirugía / Urgencias</option>
+            <option value="Otra">Otra</option>
+          </select>
+        </div>
+        <textarea id="note-content" rows="3" placeholder="Resumen o apunte clave..." required></textarea>
+        <input id="note-question" type="text" placeholder="Pregunta de repaso o mini caso clínico" required />
+        <input id="note-answer" type="text" placeholder="Respuesta correcta" required />
+        <div class="row-3">
+          <input id="note-wrong1" type="text" placeholder="Opción incorrecta 1 (opcional)" />
+          <input id="note-wrong2" type="text" placeholder="Opción incorrecta 2 (opcional)" />
+          <input id="note-wrong3" type="text" placeholder="Opción incorrecta 3 (opcional)" />
+        </div>
+        <small class="hint">Si dejas vacías las opciones incorrectas, la nota funcionará como flashcard de autoevaluación.</small>
+        <button type="submit" class="btn-primary">Guardar Nota (+10 XP)</button>
+      </form>
+
+      <div class="list-header">
+        <h2>Tu Grimorio Médico</h2>
+        <select id="filter-subject">
+          <option value="Todas">Todas las materias</option>
+          <option value="Semiología">Semiología</option>
+          <option value="Medicina Interna">Medicina Interna</option>
+          <option value="Farmacología">Farmacología</option>
+          <option value="Anatomía / Fisiología">Anatomía / Fisiología</option>
+          <option value="Cirugía / Urgencias">Cirugía / Urgencias</option>
+          <option value="Otra">Otra</option>
+        </select>
+      </div>
+      <div id="notes-list" class="notes-grid"></div>
+    </section>
+
+    <section id="tab-review" class="tab-panel">
+      <div id="review-area" class="card"></div>
+    </section>
+
+    <section id="tab-boss" class="tab-panel">
+      <div class="card">
+        <h2>Batalla contra Jefe de Unidad</h2>
+        <p class="muted">Responde rápido antes de que termine el tiempo. Cada acierto daña al jefe; cada error reduce tu HP.</p>
+        <div class="row-2">
+          <select id="boss-subject">
+            <option value="Todas">Todas las materias</option>
+            <option value="Semiología">Semiología</option>
+            <option value="Medicina Interna">Medicina Interna</option>
+            <option value="Farmacología">Farmacología</option>
+            <option value="Anatomía / Fisiología">Anatomía / Fisiología</option>
+            <option value="Cirugía / Urgencias">Cirugía / Urgencias</option>
+            <option value="Otra">Otra</option>
+          </select>
+          <button id="start-boss-btn" class="btn-danger">Iniciar Batalla (60s)</button>
+        </div>
+      </div>
+      <div id="boss-arena" class="card hidden"></div>
+    </section>
+
+    <section id="tab-data" class="tab-panel">
+      <div class="card stack">
+        <h2>Respaldo y Progreso</h2>
+        <p class="muted">Tus notas se guardan localmente en este dispositivo. Exporta un archivo JSON para respaldarlas o pasarlas a otro equipo.</p>
+        <div class="row-2">
+          <button id="export-btn" class="btn-primary">Descargar Respaldo (.json)</button>
+          <label class="btn-secondary file-label">
+            Importar Respaldo (.json)
+            <input id="import-file" type="file" accept=".json" hidden />
+          </label>
+        </div>
+        <hr />
+        <button id="reset-btn" class="btn-danger-outline">Reiniciar progreso y notas de fábrica</button>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="./app.js"></script>
+</body>
+</html>
