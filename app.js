@@ -1,342 +1,224 @@
-const STORAGE_KEY = "medquest_v1";
-const SRS_INTERVALS_DAYS = [0, 1, 3, 7, 15, 30];
+const KEY = "medquest_v1";
+const DAYS = [0, 1, 3, 7, 15, 30];
+let bossTimer = null;
+let boss = null;
 
-function getInitialState() {
+function freshState() {
   return {
-    player: {
-      level: 1,
-      xp: 0,
-      hp: 100,
-      maxHp: 100,
-      coins: 20,
-      streak: 1,
-      lastStudyDate: new Date().toISOString().slice(0, 10)
-    },
+    p: { lvl: 1, xp: 0, hp: 100, maxHp: 100, coins: 20, streak: 1, day: new Date().toISOString().slice(0, 10) },
     notes: [
-      {
-        id: "n1",
-        title: "Examen Físico General: Facies",
-        subject: "Semiología",
-        content: "La facies hipocrática refleja deshidratación grave o peritonitis: ojos hundidos, nariz afilada, pómulos salientes y palidez terrosa.",
-        question: "¿Cuál de los siguientes hallazgos es característico de la facies hipocrática?",
-        answer: "Ojos hundidos, nariz afilada y aspecto terroso",
-        wrongs: [
-          "Edema palpebral matutino y cara abotagada",
-          "Exoftalmos bilateral y mirada brillante",
-          "Cara en luna llena y giba dorsal"
-        ],
-        srsStep: 0,
-        nextReview: Date.now()
-      },
-      {
-        id: "n2",
-        title: "Neumonía Adquirida en la Comunidad",
-        subject: "Medicina Interna",
-        content: "La escala CURB-65 evalúa confusión, urea > 42 mg/dL (BUN > 19), frecuencia respiratoria >= 30, TA < 90/60 y edad >= 65 años.",
-        question: "En la escala CURB-65, ¿qué umbral de frecuencia respiratoria suma 1 punto?",
-        answer: "Mayor o igual a 30 respiraciones por minuto",
-        wrongs: [
-          "Mayor o igual a 20 respiraciones por minuto",
-          "Mayor o igual a 24 respiraciones por minuto",
-          "Menor de 12 respiraciones por minuto"
-        ],
-        srsStep: 0,
-        nextReview: Date.now()
-      },
-      {
-        id: "n3",
-        title: "Antihipertensivos: IECA",
-        subject: "Farmacología",
-        content: "Los IECA (enalapril, captopril) inhiben la enzima convertidora de angiotensina y acumulan bradicinina, causando tos seca característica.",
-        question: "¿Por qué mecanismo los IECA producen tos seca persistente como efecto adverso?",
-        answer: "Acumulación de bradicinina en las vías respiratorias",
-        wrongs: [
-          "Bloqueo directo de receptores beta-2 bronquiales",
-          "Aumento de aldosterona plasmática",
-          "Depleción aguda de calcio intracelular"
-        ],
-        srsStep: 0,
-        nextReview: Date.now()
-      }
+      { id: "1", title: "Facies hipocrática", sub: "Semiología", txt: "Ojos hundidos, nariz afilada y palidez terrosa en deshidratación grave o peritonitis.", q: "¿Qué caracteriza a la facies hipocrática?", ans: "Ojos hundidos, nariz afilada y aspecto terroso", w: ["Cara en luna llena", "Edema palpebral matutino", "Exoftalmos bilateral"], step: 0, due: Date.now() },
+      { id: "2", title: "Escala CURB-65", sub: "Medicina Interna", txt: "Confusión, urea > 42 mg/dL, FR >= 30, TA < 90/60 y edad >= 65.", q: "¿Qué frecuencia respiratoria suma 1 punto en CURB-65?", ans: "Mayor o igual a 30 rpm", w: ["Mayor o igual a 16 rpm", "Mayor o igual a 20 rpm", "Menor de 12 rpm"], step: 0, due: Date.now() },
+      { id: "3", title: "Tos por IECA", sub: "Farmacología", txt: "Enalapril y captopril elevan bradicinina y causan tos seca.", q: "¿Por qué los IECA provocan tos seca?", ans: "Acumulación de bradicinina", w: ["Bloqueo beta-2", "Baja de potasio", "Aumento de cortisol"], step: 0, due: Date.now() }
     ]
   };
 }
 
-let state = loadState();
-let bossTimer = null;
-let bossSession = null;
+let db = loadDb();
 
-function loadState() {
+function loadDb() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return getInitialState();
-    const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.player || !Array.isArray(parsed.notes)) {
-      return getInitialState();
-    }
-    return parsed;
-  } catch {
-    return getInitialState();
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return freshState();
+    const d = JSON.parse(raw);
+    return (d && d.p && Array.isArray(d.notes)) ? d : freshState();
+  } catch (e) {
+    return freshState();
   }
 }
 
-function saveState() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+function saveDb() {
+  localStorage.setItem(KEY, JSON.stringify(db));
 }
 
-function escapeHtml(str) {
-  return String(str).replace(/[&<>"']/g, (m) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  })[m]);
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-function shuffle(arr) {
-  const copy = [...arr];
-  for (let i = copy.length - 1; i > 0; i--) {
+function shuf(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+    [a[i], a[j]] = [a[j], a[i]];
   }
-  return copy;
+  return a;
 }
 
-function showToast(msg) {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.classList.remove("hidden");
-  clearTimeout(el._timer);
-  el._timer = setTimeout(() => el.classList.add("hidden"), 2600);
+function toast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(t._id);
+  t._id = setTimeout(() => t.classList.add("hidden"), 2500);
 }
 
-function getRank(level) {
-  if (level >= 15) return "Jefe de Servicio";
-  if (level >= 10) return "Especialista";
-  if (level >= 5) return "Residente";
+function rankName(lvl) {
+  if (lvl >= 15) return "Jefe de Servicio";
+  if (lvl >= 10) return "Especialista";
+  if (lvl >= 5) return "Residente";
   return "Interno";
 }
 
-function xpForNextLevel(level) {
-  return level * 100;
-}
-
-function updateStreak() {
+function bumpStreak() {
   const today = new Date().toISOString().slice(0, 10);
-  if (state.player.lastStudyDate === today) return;
-  const prev = new Date(state.player.lastStudyDate);
-  const curr = new Date(today);
-  const diffDays = Math.round((curr - prev) / 86400000);
-  state.player.streak = diffDays === 1 ? state.player.streak + 1 : 1;
-  state.player.lastStudyDate = today;
+  if (db.p.day === today) return;
+  const diff = Math.round((new Date(today) - new Date(db.p.day)) / 86400000);
+  db.p.streak = diff === 1 ? db.p.streak + 1 : 1;
+  db.p.day = today;
 }
 
-function addRewards(xp, coins = 0) {
-  updateStreak();
-  state.player.xp += xp;
-  state.player.coins += coins;
-  while (state.player.xp >= xpForNextLevel(state.player.level)) {
-    state.player.xp -= xpForNextLevel(state.player.level);
-    state.player.level += 1;
-    state.player.hp = state.player.maxHp;
-    showToast(`🎉 ¡Subiste a Nivel ${state.player.level} (${getRank(state.player.level)})! HP restaurado.`);
+function reward(xp, coins) {
+  bumpStreak();
+  db.p.xp += xp;
+  db.p.coins += coins;
+  while (db.p.xp >= db.p.lvl * 100) {
+    db.p.xp -= db.p.lvl * 100;
+    db.p.lvl += 1;
+    db.p.hp = db.p.maxHp;
+    toast("Nivel " + db.p.lvl + " (" + rankName(db.p.lvl) + ")!");
   }
-  saveState();
-  renderHud();
+  saveDb();
+  hud();
 }
 
-function damagePlayer(amount) {
-  state.player.hp = Math.max(0, state.player.hp - amount);
-  if (state.player.hp === 0) {
-    state.player.hp = 50;
-    state.player.streak = 0;
-    showToast("🩺 Caíste en guardia. Pierdes la racha, pero recuperas 50 HP para continuar.");
+function hurt(dmg) {
+  db.p.hp = Math.max(0, db.p.hp - dmg);
+  if (db.p.hp === 0) {
+    db.p.hp = 50;
+    db.p.streak = 0;
+    toast("Sin HP: racha en 0 y recuperas 50 HP.");
   }
-  saveState();
-  renderHud();
+  saveDb();
+  hud();
 }
 
-function getDueNotes() {
-  const now = Date.now();
-  return state.notes.filter((n) => n.nextReview <= now);
+function dueList() {
+  return db.notes.filter(n => n.due <= Date.now());
 }
 
-function renderHud() {
-  const p = state.player;
-  const needed = xpForNextLevel(p.level);
-  document.getElementById("player-rank").innerHTML =
-    `${getRank(p.level)} · Nivel <strong id="player-level">${p.level}</strong>`;
-  document.getElementById("hp-text").textContent = `${p.hp} / ${p.maxHp}`;
-  document.getElementById("hp-bar").style.width = `${(p.hp / p.maxHp) * 100}%`;
-  document.getElementById("xp-text").textContent = `${p.xp} / ${needed}`;
-  document.getElementById("xp-bar").style.width = `${Math.min(100, (p.xp / needed) * 100)}%`;
-  document.getElementById("coins-text").textContent = p.coins;
-  document.getElementById("streak-text").textContent = p.streak;
-  document.getElementById("due-count").textContent = getDueNotes().length;
+function hud() {
+  const need = db.p.lvl * 100;
+  document.getElementById("player-rank").innerHTML = rankName(db.p.lvl) + ' · Nivel <strong id="player-level">' + db.p.lvl + "</strong>";
+  document.getElementById("hp-text").textContent = db.p.hp + " / " + db.p.maxHp;
+  document.getElementById("hp-bar").style.width = ((db.p.hp / db.p.maxHp) * 100) + "%";
+  document.getElementById("xp-text").textContent = db.p.xp + " / " + need;
+  document.getElementById("xp-bar").style.width = Math.min(100, (db.p.xp / need) * 100) + "%";
+  document.getElementById("coins-text").textContent = db.p.coins;
+  document.getElementById("streak-text").textContent = db.p.streak;
+  document.getElementById("due-count").textContent = dueList().length;
 }
 
 function renderNotes() {
-  const filter = document.getElementById("filter-subject").value;
-  const list = document.getElementById("notes-list");
-  const filtered = filter === "Todas"
-    ? state.notes
-    : state.notes.filter((n) => n.subject === filter);
-
-  if (!filtered.length) {
-    list.innerHTML = `<p class="muted">No hay notas en esta materia todavía.</p>`;
+  const f = document.getElementById("filter-subject").value;
+  const box = document.getElementById("notes-list");
+  const list = f === "Todas" ? db.notes : db.notes.filter(n => n.sub === f);
+  if (!list.length) {
+    box.innerHTML = '<p class="muted">No hay notas en esta materia.</p>';
     return;
   }
-
-  list.innerHTML = filtered.map((n) => {
-    const dueLabel = n.nextReview <= Date.now()
-      ? "🔴 Pendiente de repaso"
-      : `🟢 Dominio nivel ${n.srsStep}/5`;
-    return `
-      <article class="note-card">
-        <span class="note-tag">${escapeHtml(n.subject)}</span>
-        <strong>${escapeHtml(n.title)}</strong>
-        <p class="muted">${escapeHtml(n.content)}</p>
-        <small class="muted">${dueLabel}</small>
-        <button class="btn-small" onclick="deleteNote('${n.id}')">Eliminar</button>
-      </article>
-    `;
+  box.innerHTML = list.map(n => {
+    const st = n.due <= Date.now() ? "Pendiente de repaso" : "Dominio " + n.step + "/5";
+    return '<article class="note-card"><span class="note-tag">' + esc(n.sub) + '</span><strong>' + esc(n.title) + '</strong><p class="muted">' + esc(n.txt) + '</p><small class="muted">' + st + '</small><button class="btn-small" onclick="delNote(\'' + esc(n.id) + '\')">Eliminar</button></article>';
   }).join("");
 }
 
-window.deleteNote = function(id) {
-  state.notes = state.notes.filter((n) => n.id !== id);
-  saveState();
+window.delNote = function(id) {
+  db.notes = db.notes.filter(n => n.id !== id);
+  saveDb();
   renderNotes();
-  renderHud();
-  showToast("Nota eliminada.");
+  hud();
+  toast("Nota eliminada.");
 };
 
-document.getElementById("note-form").addEventListener("submit", (e) => {
+document.getElementById("note-form").addEventListener("submit", function(e) {
   e.preventDefault();
-  const wrongs = [
+  const w = [
     document.getElementById("note-wrong1").value.trim(),
     document.getElementById("note-wrong2").value.trim(),
     document.getElementById("note-wrong3").value.trim()
   ].filter(Boolean);
 
-  const note = {
-    id: "n" + Date.now(),
+  db.notes.unshift({
+    id: String(Date.now()),
     title: document.getElementById("note-title").value.trim(),
-    subject: document.getElementById("note-subject").value,
-    content: document.getElementById("note-content").value.trim(),
-    question: document.getElementById("note-question").value.trim(),
-    answer: document.getElementById("note-answer").value.trim(),
-    wrongs,
-    srsStep: 0,
-    nextReview: Date.now()
-  };
+    sub: document.getElementById("note-subject").value,
+    txt: document.getElementById("note-content").value.trim(),
+    q: document.getElementById("note-question").value.trim(),
+    ans: document.getElementById("note-answer").value.trim(),
+    w: w,
+    step: 0,
+    due: Date.now()
+  });
 
-  state.notes.unshift(note);
   e.target.reset();
-  addRewards(10, 5);
+  reward(10, 5);
   renderNotes();
-  showToast("Nota guardada (+10 XP, +5 🪙)");
+  toast("Nota guardada (+10 XP, +5 monedas).");
 });
 
 document.getElementById("filter-subject").addEventListener("change", renderNotes);
 
 function renderReview() {
   const area = document.getElementById("review-area");
-  const due = getDueNotes();
-
+  const due = dueList();
   if (!due.length) {
-    area.innerHTML = `
-      <h2>✅ Guardia despejada</h2>
-      <p class="muted">No tienes misiones vencidas ahora mismo. Agrega más notas o reta al Jefe de Unidad.</p>
-      <button class="btn-secondary" onclick="forcePractice()">Repasar una nota al azar igualmente</button>
-    `;
+    area.innerHTML = '<h2>Guardia despejada</h2><p class="muted">Sin misiones vencidas por ahora.</p><button class="btn-secondary" onclick="bonusCard()">Repasar una al azar</button>';
     return;
   }
-
-  renderReviewCard(due[0], false);
+  showCard(due[0], false);
 }
 
-window.forcePractice = function() {
-  if (!state.notes.length) return showToast("Crea al menos una nota primero.");
-  const randomNote = state.notes[Math.floor(Math.random() * state.notes.length)];
-  renderReviewCard(randomNote, true);
+window.bonusCard = function() {
+  if (!db.notes.length) return toast("Agrega una nota primero.");
+  showCard(db.notes[Math.floor(Math.random() * db.notes.length)], true);
 };
 
-function renderReviewCard(note, isBonus) {
+function showCard(n, bonus) {
   const area = document.getElementById("review-area");
-  const hasOptions = note.wrongs && note.wrongs.length > 0;
-
-  let interactionHtml = "";
-  if (hasOptions) {
-    const options = shuffle([note.answer, ...note.wrongs]);
-    interactionHtml = `
-      <div class="options-list">
-        ${options.map((opt) => `
-          <button class="option-btn" data-answer="${escapeHtml(opt)}">${escapeHtml(opt)}</button>
-        `).join("")}
-      </div>
-    `;
+  const hasOpts = n.w && n.w.length > 0;
+  let body = "";
+  if (hasOpts) {
+    const opts = shuf([n.ans].concat(n.w));
+    body = '<div class="options-list">' + opts.map(o => '<button class="option-btn" data-a="' + esc(o) + '">' + esc(o) + "</button>").join("") + "</div>";
   } else {
-    interactionHtml = `
-      <button id="reveal-btn" class="btn-primary">Ver Respuesta</button>
-      <div id="flashcard-answer" class="hidden">
-        <div class="answer-box">
-          <strong>Respuesta:</strong> ${escapeHtml(note.answer)}
-          <p class="muted">${escapeHtml(note.content)}</p>
-        </div>
-        <div class="row-2">
-          <button id="fc-ok" class="btn-success">✅ La recordé (+25 XP)</button>
-          <button id="fc-fail" class="btn-danger">❌ Fallé (-15 HP)</button>
-        </div>
-      </div>
-    `;
+    body = '<button id="rev-btn" class="btn-primary">Ver Respuesta</button><div id="rev-box" class="hidden"><div class="answer-box"><strong>Respuesta:</strong> ' + esc(n.ans) + '<p class="muted">' + esc(n.txt) + '</p></div><div class="row-2"><button id="ok-btn" class="btn-success">La recordé (+25 XP)</button><button id="no-btn" class="btn-danger">Fallé (-15 HP)</button></div></div>';
   }
+  area.innerHTML = '<span class="note-tag">' + esc(n.sub) + "</span><h2>" + esc(n.q) + '</h2><p class="muted">Tema: ' + esc(n.title) + "</p>" + body;
 
-  area.innerHTML = `
-    <span class="note-tag">${escapeHtml(note.subject)}</span>
-    <h2>${escapeHtml(note.question)}</h2>
-    <p class="muted">Tema: ${escapeHtml(note.title)}</p>
-    ${interactionHtml}
-  `;
-
-  if (hasOptions) {
-    area.querySelectorAll(".option-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const correct = btn.dataset.answer === note.answer;
-        handleReviewResult(note, correct, isBonus);
-      });
+  if (hasOpts) {
+    area.querySelectorAll(".option-btn").forEach(btn => {
+      btn.addEventListener("click", () => ansCard(n, btn.getAttribute("data-a") === n.ans, bonus));
     });
   } else {
-    document.getElementById("reveal-btn").addEventListener("click", (e) => {
-      e.target.classList.add("hidden");
-      document.getElementById("flashcard-answer").classList.remove("hidden");
+    document.getElementById("rev-btn").addEventListener("click", ev => {
+      ev.target.classList.add("hidden");
+      document.getElementById("rev-box").classList.remove("hidden");
     });
-    document.getElementById("fc-ok").addEventListener("click", () => handleReviewResult(note, true, isBonus));
-    document.getElementById("fc-fail").addEventListener("click", () => handleReviewResult(note, false, isBonus));
+    document.getElementById("ok-btn").addEventListener("click", () => ansCard(n, true, bonus));
+    document.getElementById("no-btn").addEventListener("click", () => ansCard(n, false, bonus));
   }
 }
 
-function handleReviewResult(note, isCorrect, isBonus) {
-  if (isCorrect) {
-    if (!isBonus) {
-      note.srsStep = Math.min(SRS_INTERVALS_DAYS.length - 1, note.srsStep + 1);
-      note.nextReview = Date.now() + SRS_INTERVALS_DAYS[note.srsStep] * 86400000;
+function ansCard(n, ok, bonus) {
+  if (ok) {
+    if (!bonus) {
+      n.step = Math.min(DAYS.length - 1, n.step + 1);
+      n.due = Date.now() + DAYS[n.step] * 86400000;
     }
-    addRewards(25, 10);
-    showToast("✅ ¡Correcto! +25 XP y +10 🪙");
+    reward(25, 10);
+    toast("Correcto! +25 XP y +10 monedas.");
   } else {
-    note.srsStep = 0;
-    note.nextReview = Date.now();
-    damagePlayer(15);
-    showToast(`❌ Era: ${note.answer} (-15 HP)`);
+    n.step = 0;
+    n.due = Date.now();
+    hurt(15);
+    toast("Era: " + n.ans + " (-15 HP).");
   }
-  saveState();
+  saveDb();
   renderNotes();
   renderReview();
 }
 
-function stopBossTimer() {
+function stopBoss() {
   if (bossTimer) {
     clearInterval(bossTimer);
     bossTimer = null;
@@ -344,149 +226,110 @@ function stopBossTimer() {
 }
 
 document.getElementById("start-boss-btn").addEventListener("click", () => {
-  const subject = document.getElementById("boss-subject").value;
-  const pool = subject === "Todas"
-    ? state.notes
-    : state.notes.filter((n) => n.subject === subject);
-
-  if (pool.length < 2) {
-    return showToast("Necesitas al menos 2 notas en esa materia para enfrentar al Jefe.");
-  }
-
-  stopBossTimer();
-  bossSession = {
-    subject,
-    bossHp: 100,
-    timeLeft: 60,
-    queue: shuffle(pool),
-    index: 0
-  };
-
+  const sub = document.getElementById("boss-subject").value;
+  const pool = sub === "Todas" ? db.notes : db.notes.filter(n => n.sub === sub);
+  if (pool.length < 2) return toast("Necesitas al menos 2 notas en esa materia.");
+  stopBoss();
+  boss = { sub: sub, hp: 100, t: 60, q: shuf(pool), i: 0 };
   document.getElementById("boss-arena").classList.remove("hidden");
-  renderBossTurn();
-
+  bossTurn();
   bossTimer = setInterval(() => {
-    bossSession.timeLeft -= 1;
-    const tEl = document.getElementById("boss-timer");
-    if (tEl) tEl.textContent = `${bossSession.timeLeft}s`;
-    if (bossSession.timeLeft <= 0) {
-      finishBoss(false, "⏱️ Se acabó el tiempo.");
-    }
+    boss.t -= 1;
+    const el = document.getElementById("boss-timer");
+    if (el) el.textContent = boss.t + "s";
+    if (boss.t <= 0) endBoss(false, "Tiempo agotado.");
   }, 1000);
 });
 
-function renderBossTurn() {
+function bossTurn() {
   const arena = document.getElementById("boss-arena");
-  const note = bossSession.queue[bossSession.index % bossSession.queue.length];
-  const distractors = note.wrongs.length
-    ? note.wrongs
-    : state.notes.filter((n) => n.id !== note.id).map((n) => n.answer).slice(0, 3);
-  const options = shuffle([note.answer, ...distractors]);
-
-  arena.innerHTML = `
-    <div class="hud-top">
-      <strong>💀 Jefe: Maestro de ${escapeHtml(bossSession.subject)}</strong>
-      <strong id="boss-timer">${bossSession.timeLeft}s</strong>
-    </div>
-    <div class="bar-group" style="margin: 0.75rem 0;">
-      <div class="bar-label"><span>HP del Jefe</span><span>${bossSession.bossHp} / 100</span></div>
-      <div class="bar-track"><div class="bar-fill boss" style="width:${bossSession.bossHp}%"></div></div>
-    </div>
-    <h3>${escapeHtml(note.question)}</h3>
-    <div class="options-list">
-      ${options.map((opt) => `
-        <button class="option-btn" data-answer="${escapeHtml(opt)}">${escapeHtml(opt)}</button>
-      `).join("")}
-    </div>
-  `;
-
-  arena.querySelectorAll(".option-btn").forEach((btn) => {
+  const n = boss.q[boss.i % boss.q.length];
+  const dist = (n.w && n.w.length) ? n.w : db.notes.filter(x => x.id !== n.id).map(x => x.ans).slice(0, 3);
+  const opts = shuf([n.ans].concat(dist));
+  arena.innerHTML = '<div class="hud-top"><strong>Jefe: ' + esc(boss.sub) + '</strong><strong id="boss-timer">' + boss.t + 's</strong></div><div class="bar-group" style="margin:0.75rem 0"><div class="bar-label"><span>HP Jefe</span><span>' + boss.hp + ' / 100</span></div><div class="bar-track"><div class="bar-fill boss" style="width:' + boss.hp + '%"></div></div></div><h3>' + esc(n.q) + '</h3><div class="options-list">' + opts.map(o => '<button class="option-btn" data-a="' + esc(o) + '">' + esc(o) + "</button>").join("") + "</div>";
+  arena.querySelectorAll(".option-btn").forEach(btn => {
     btn.addEventListener("click", () => {
-      if (btn.dataset.answer === note.answer) {
-        bossSession.bossHp = Math.max(0, bossSession.bossHp - 35);
-        showToast("💥 ¡Golpe crítico al Jefe! (-35 HP)");
-        if (bossSession.bossHp <= 0) return finishBoss(true, "🏆 ¡Derrotaste al Jefe de Unidad!");
+      if (btn.getAttribute("data-a") === n.ans) {
+        boss.hp = Math.max(0, boss.hp - 35);
+        toast("Golpe crítico (-35 HP al jefe).");
+        if (boss.hp <= 0) return endBoss(true, "Jefe derrotado!");
       } else {
-        damagePlayer(20);
-        showToast(`🩸 El Jefe contraataca (-20 HP). Era: ${note.answer}`);
+        hurt(20);
+        toast("Contraataque (-20 HP). Era: " + n.ans);
       }
-      bossSession.index += 1;
-      renderBossTurn();
+      boss.i += 1;
+      bossTurn();
     });
   });
 }
 
-function finishBoss(won, message) {
-  stopBossTimer();
-  const arena = document.getElementById("boss-arena");
-  if (won) addRewards(150, 50);
-  arena.innerHTML = `
-    <h2>${message}</h2>
-    <p class="muted">${won ? "Ganaste +150 XP y +50 monedas." : "Repasa tus notas e inténtalo de nuevo."}</p>
-  `;
+function endBoss(win, msg) {
+  stopBoss();
+  if (win) reward(150, 50);
+  document.getElementById("boss-arena").innerHTML = "<h2>" + esc(msg) + '</h2><p class="muted">' + (win ? "+150 XP y +50 monedas." : "Inténtalo de nuevo.") + "</p>";
 }
 
 document.getElementById("heal-btn").addEventListener("click", () => {
-  if (state.player.hp >= state.player.maxHp) return showToast("Tu HP ya está al máximo.");
-  if (state.player.coins < 30) return showToast("Necesitas 30 monedas para curarte.");
-  state.player.coins -= 30;
-  state.player.hp = Math.min(state.player.maxHp, state.player.hp + 30);
-  saveState();
-  renderHud();
-  showToast("💊 Recuperaste +30 HP.");
+  if (db.p.hp >= db.p.maxHp) return toast("HP al máximo.");
+  if (db.p.coins < 30) return toast("Necesitas 30 monedas.");
+  db.p.coins -= 30;
+  db.p.hp = Math.min(db.p.maxHp, db.p.hp + 30);
+  saveDb();
+  hud();
+  toast("+30 HP.");
 });
 
-document.querySelectorAll(".tab-btn").forEach((btn) => {
+document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.addEventListener("click", () => {
-    stopBossTimer();
-    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
-    document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+    stopBoss();
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
     btn.classList.add("active");
-    document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
-    if (btn.dataset.tab === "review") renderReview();
+    document.getElementById("tab-" + btn.getAttribute("data-tab")).classList.add("active");
+    if (btn.getAttribute("data-tab") === "review") renderReview();
   });
 });
 
 document.getElementById("export-btn").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const blob = new Blob([JSON.stringify(db, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `medquest-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = "medquest-respaldo.json";
   a.click();
 });
 
-document.getElementById("import-file").addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
+document.getElementById("import-file").addEventListener("change", e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
     try {
-      const parsed = JSON.parse(reader.result);
-      if (!parsed.player || !Array.isArray(parsed.notes)) throw new Error();
-      state = parsed;
-      saveState();
-      renderHud();
+      const d = JSON.parse(r.result);
+      if (!d.p || !Array.isArray(d.notes)) throw 0;
+      db = d;
+      saveDb();
+      hud();
       renderNotes();
-      showToast("Respaldo importado con éxito.");
-    } catch {
-      showToast("Archivo JSON inválido.");
+      toast("Respaldo cargado.");
+    } catch (err) {
+      toast("JSON inválido.");
     }
   };
-  reader.readAsText(file);
+  r.readAsText(f);
 });
 
 document.getElementById("reset-btn").addEventListener("click", () => {
-  if (!confirm("¿Seguro que quieres borrar todas tus notas y reiniciar tu nivel?")) return;
-  state = getInitialState();
-  saveState();
-  renderHud();
+  if (!confirm("¿Reiniciar todo el progreso?")) return;
+  db = freshState();
+  saveDb();
+  hud();
   renderNotes();
-  showToast("Progreso reiniciado.");
+  toast("Reiniciado.");
 });
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("./sw.js").catch(() => {});
 }
 
-renderHud();
+hud();
 renderNotes();
