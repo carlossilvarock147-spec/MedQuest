@@ -1,64 +1,66 @@
 const STORAGE_KEY = "medquest_v1";
 const SRS_INTERVALS_DAYS = [0, 1, 3, 7, 15, 30];
 
-const DEFAULT_STATE = {
-  player: {
-    level: 1,
-    xp: 0,
-    hp: 100,
-    maxHp: 100,
-    coins: 20,
-    streak: 1,
-    lastStudyDate: new Date().toISOString().slice(0, 10)
-  },
-  notes: [
-    {
-      id: "n1",
-      title: "Examen Físico General: Facies",
-      subject: "Semiología",
-      content: "La facies hipocrática refleja deshidratación grave o peritonitis: ojos hundidos, nariz afilada, pómulos salientes y palidez terrosa.",
-      question: "¿Cuál de los siguientes hallazgos es característico de la facies hipocrática?",
-      answer: "Ojos hundidos, nariz afilada y aspecto terroso",
-      wrongs: [
-        "Edema palpebral matutino y cara abotagada",
-        "Exoftalmos bilateral y mirada brillante",
-        "Cara en luna llena y giba dorsal"
-      ],
-      srsStep: 0,
-      nextReview: Date.now()
+function getInitialState() {
+  return {
+    player: {
+      level: 1,
+      xp: 0,
+      hp: 100,
+      maxHp: 100,
+      coins: 20,
+      streak: 1,
+      lastStudyDate: new Date().toISOString().slice(0, 10)
     },
-    {
-      id: "n2",
-      title: "Neumonía Adquirida en la Comunidad",
-      subject: "Medicina Interna",
-      content: "La escala CURB-65 evalúa confusión, urea > 42 mg/dL (BUN > 19), frecuencia respiratoria >= 30, TA < 90/60 y edad >= 65 años.",
-      question: "En la escala CURB-65, ¿qué umbral de frecuencia respiratoria suma 1 punto?",
-      answer: "Mayor o igual a 30 respiraciones por minuto",
-      wrongs: [
-        "Mayor o igual a 20 respiraciones por minuto",
-        "Mayor o igual a 24 respiraciones por minuto",
-        "Menor de 12 respiraciones por minuto"
-      ],
-      srsStep: 0,
-      nextReview: Date.now()
-    },
-    {
-      id: "n3",
-      title: "Antihipertensivos: IECA",
-      subject: "Farmacología",
-      content: "Los IECA (enalapril, captopril) inhiben la enzima convertidora de angiotensina y acumulan bradicinina, causando tos seca característica.",
-      question: "¿Por qué mecanismo los IECA producen tos seca persistente como efecto adverso?",
-      answer: "Acumulación de bradicinina en las vías respiratorias",
-      wrongs: [
-        "Bloqueo directo de receptores beta-2 bronquiales",
-        "Aumento de aldosterona plasmática",
-        "Depleción aguda de calcio intracelular"
-      ],
-      srsStep: 0,
-      nextReview: Date.now()
-    }
-  ]
-};
+    notes: [
+      {
+        id: "n1",
+        title: "Examen Físico General: Facies",
+        subject: "Semiología",
+        content: "La facies hipocrática refleja deshidratación grave o peritonitis: ojos hundidos, nariz afilada, pómulos salientes y palidez terrosa.",
+        question: "¿Cuál de los siguientes hallazgos es característico de la facies hipocrática?",
+        answer: "Ojos hundidos, nariz afilada y aspecto terroso",
+        wrongs: [
+          "Edema palpebral matutino y cara abotagada",
+          "Exoftalmos bilateral y mirada brillante",
+          "Cara en luna llena y giba dorsal"
+        ],
+        srsStep: 0,
+        nextReview: Date.now()
+      },
+      {
+        id: "n2",
+        title: "Neumonía Adquirida en la Comunidad",
+        subject: "Medicina Interna",
+        content: "La escala CURB-65 evalúa confusión, urea > 42 mg/dL (BUN > 19), frecuencia respiratoria >= 30, TA < 90/60 y edad >= 65 años.",
+        question: "En la escala CURB-65, ¿qué umbral de frecuencia respiratoria suma 1 punto?",
+        answer: "Mayor o igual a 30 respiraciones por minuto",
+        wrongs: [
+          "Mayor o igual a 20 respiraciones por minuto",
+          "Mayor o igual a 24 respiraciones por minuto",
+          "Menor de 12 respiraciones por minuto"
+        ],
+        srsStep: 0,
+        nextReview: Date.now()
+      },
+      {
+        id: "n3",
+        title: "Antihipertensivos: IECA",
+        subject: "Farmacología",
+        content: "Los IECA (enalapril, captopril) inhiben la enzima convertidora de angiotensina y acumulan bradicinina, causando tos seca característica.",
+        question: "¿Por qué mecanismo los IECA producen tos seca persistente como efecto adverso?",
+        answer: "Acumulación de bradicinina en las vías respiratorias",
+        wrongs: [
+          "Bloqueo directo de receptores beta-2 bronquiales",
+          "Aumento de aldosterona plasmática",
+          "Depleción aguda de calcio intracelular"
+        ],
+        srsStep: 0,
+        nextReview: Date.now()
+      }
+    ]
+  };
+}
 
 let state = loadState();
 let bossTimer = null;
@@ -67,10 +69,14 @@ let bossSession = null;
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return structuredClone(DEFAULT_STATE);
-    return JSON.parse(raw);
+    if (!raw) return getInitialState();
+    const parsed = JSON.parse(raw);
+    if (!parsed || !parsed.player || !Array.isArray(parsed.notes)) {
+      return getInitialState();
+    }
+    return parsed;
   } catch {
-    return structuredClone(DEFAULT_STATE);
+    return getInitialState();
   }
 }
 
@@ -80,7 +86,11 @@ function saveState() {
 
 function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (m) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
   })[m]);
 }
 
@@ -147,6 +157,11 @@ function damagePlayer(amount) {
   renderHud();
 }
 
+function getDueNotes() {
+  const now = Date.now();
+  return state.notes.filter((n) => n.nextReview <= now);
+}
+
 function renderHud() {
   const p = state.player;
   const needed = xpForNextLevel(p.level);
@@ -158,17 +173,9 @@ function renderHud() {
   document.getElementById("xp-bar").style.width = `${Math.min(100, (p.xp / needed) * 100)}%`;
   document.getElementById("coins-text").textContent = p.coins;
   document.getElementById("streak-text").textContent = p.streak;
-
-  const due = getDueNotes().length;
-  document.getElementById("due-count").textContent = due;
+  document.getElementById("due-count").textContent = getDueNotes().length;
 }
 
-function getDueNotes() {
-  const now = Date.now();
-  return state.notes.filter((n) => n.nextReview <= now);
-}
-
-// --- NOTAS ---
 function renderNotes() {
   const filter = document.getElementById("filter-subject").value;
   const list = document.getElementById("notes-list");
@@ -234,7 +241,6 @@ document.getElementById("note-form").addEventListener("submit", (e) => {
 
 document.getElementById("filter-subject").addEventListener("change", renderNotes);
 
-// --- MISIONES (REPASO ESPACIADO) ---
 function renderReview() {
   const area = document.getElementById("review-area");
   const due = getDueNotes();
@@ -330,7 +336,6 @@ function handleReviewResult(note, isCorrect, isBonus) {
   renderReview();
 }
 
-// --- BATALLA CONTRA JEFE ---
 function stopBossTimer() {
   if (bossTimer) {
     clearInterval(bossTimer);
@@ -421,7 +426,6 @@ function finishBoss(won, message) {
   `;
 }
 
-// --- CURAR, PESTAÑAS Y RESPALDO ---
 document.getElementById("heal-btn").addEventListener("click", () => {
   if (state.player.hp >= state.player.maxHp) return showToast("Tu HP ya está al máximo.");
   if (state.player.coins < 30) return showToast("Necesitas 30 monedas para curarte.");
@@ -473,7 +477,7 @@ document.getElementById("import-file").addEventListener("change", (e) => {
 
 document.getElementById("reset-btn").addEventListener("click", () => {
   if (!confirm("¿Seguro que quieres borrar todas tus notas y reiniciar tu nivel?")) return;
-  state = structuredClone(DEFAULT_STATE);
+  state = getInitialState();
   saveState();
   renderHud();
   renderNotes();
@@ -486,4 +490,3 @@ if ("serviceWorker" in navigator) {
 
 renderHud();
 renderNotes();
-    
